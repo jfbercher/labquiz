@@ -689,13 +689,17 @@ class QuizLab:
                 row = widgets.HBox([cb, lbl])
                 row.layout = widgets.Layout(
                     #align_items='center', # Aligne verticalement au centre (mieux pour les checkbox)
-                    # 'baseline' alignait le bas de la case sur la ligne de base
-                    # du texte : un conteneur flex sans texte n'a pas de ligne de
-                    # base propre, le navigateur la fabrique a partir de son bord
-                    # inferieur. La case se retrouvait ~3px trop haut. Le wrapper
-                    # faisant desormais exactement une ligne de haut, 'flex-start'
-                    # fait coincider les deux boites.
-                    align_items='flex-start', #'baseline',
+                    # Sous Mystral, la case est un conteneur flex qui ne
+                    # contient aucun texte : il n'a donc pas de ligne de base a
+                    # lui, et le navigateur en fabrique une a partir de son bord
+                    # inferieur. 'baseline' posait alors le bas de la case sur la
+                    # ligne de base du texte, soit ~3px trop haut. Son wrapper
+                    # faisant exactement une ligne de haut, 'flex-start' fait
+                    # coincider les deux boites.
+                    #
+                    # Sous ipywidgets la case a sa propre structure et 'baseline'
+                    # aligne correctement : on n'y touche pas.
+                    align_items='flex-start' if IS_MYSTRAL else 'baseline',
                     width='100%'
                 )
 
