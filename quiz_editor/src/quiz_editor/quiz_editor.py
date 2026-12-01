@@ -942,7 +942,7 @@ def render_propositions_editor(q_id, q_data, lang_func):
                         pexpect = p.get('expected', 0.0)
                         pexpect = 0.0 if pexpect=="*" else pexpect # Moodle import
                         pexpect = float(pexpect) if isinstance(pexpect, str) else pexpect
-                        p['expected'] = st.number_input(_("Expected value"), value=pexpect, key=f"exp_{q_id}_{i}")
+                        p['expected'] = st.number_input(_("Expected value"), value=pexpect, format="%.17g", key=f"exp_{q_id}_{i}")
                 else:
                     # Template mode: Text Input with f-string validation
                     exp_val = p.get('expected', "x+y" if q_data.get('type') == 'numeric-template' else "x + y > 0")
@@ -1380,6 +1380,73 @@ def render_question_header(q_id, quiz_ids_all, filtered_ids, lang_func):
             help=_("Allow to change quiz name."),
         )
 
+def render_navigation_footer(q_id, quiz_ids_all, filtered_ids, lang_func):
+    """
+    Renders the navigation bar in the footer.
+    """
+    _ = lang_func
+    current_idx = filtered_ids.index(q_id)
+    current_idx_in_full_list = quiz_ids_all.index(q_id)
+    
+    # Navigation and selection columns
+    col_title_footer, col_quiz_label_footer, col_beg_footer, col_prev_footer, col_next_footer, col_end_footer, col_check_footer = st.columns([3, 1, 0.4, 0.6,  0.6, 0.4, 1], vertical_alignment="center")
+    # was [0.2, 0.5, 3, 0.2, 0.5, 1.5]
+    with col_beg_footer:
+        if st.button("⏮️", key=f"first_ft_{q_id}", disabled=(current_idx == 0), use_container_width=True):
+            st.session_state.current_quiz = filtered_ids[0]
+            st.rerun()
+    with col_prev_footer:
+        if st.button("⬅️", disabled=(current_idx == 0), key=f"prev_ft_{q_id}", use_container_width=True):
+            st.session_state.current_quiz = filtered_ids[current_idx - 1]
+            st.rerun()
+
+    with col_next_footer:
+        if st.button("➡️", disabled=(current_idx == len(filtered_ids) - 1), key=f"next_ft_{q_id}", use_container_width=True):
+            st.session_state.current_quiz = filtered_ids[current_idx + 1]
+            st.rerun()
+    with col_end_footer:
+        if st.button("⏭️", disabled=(current_idx == len(filtered_ids) - 1), key=f"last_ft_{q_id}", use_container_width=True):
+            st.session_state.current_quiz = filtered_ids[-1]
+            st.rerun()
+
+
+    with col_check_footer:
+        main_key = f"check_main_ft_{q_id}"
+        # Sync with export selection state
+        st.session_state[main_key] = st.session_state.selected_for_export.get(q_id, False)
+        st.checkbox(
+            _("Export"), 
+            key=main_key,
+            on_change=sync_export,
+            args=(q_id, main_key),
+            help=_("Check to include this question in future YAML exports")
+        )
+        
+    def process_newname(quiz_key, q_id):
+        new_key = st.session_state[quiz_key]
+        data = st.session_state.data
+        if new_key in data.keys():
+            st.session_state[quiz_key+'_sav'] = q_id
+            modal_info(_("Error"), _("The key `{new_key}` is already present in the data!".format(new_key=new_key)))
+        else:  # rename the q_id key and change quiz label
+            st.session_state[quiz_key+'_sav'] = new_key
+            data[q_id]['label'] = "q:" + new_key
+            #rename_dict_key_inplace(data, q_id, new_key)
+            st.session_state.current_quiz = new_key
+            data[new_key] = data.pop(q_id) # rename the q_id key into new_key
+
+    quiz_key_ft = f"quiz_key_ft_{current_idx_in_full_list}"
+    if quiz_key_ft not in st.session_state:
+        st.session_state[quiz_key_ft] = q_id
+    with col_quiz_label_footer:
+        st.text_input(
+            key=quiz_key_ft,
+            label=_("Quiz name"),
+            on_change= process_newname,
+            args=(quiz_key_ft, q_id, ),
+            help=_("Allow to change quiz name."),
+        )
+
 
 def get_searchable_values(quiz: dict) -> list[str]:
     """Return the list of values (lowercased) to search in, without
@@ -1746,7 +1813,7 @@ def main():
                         st.session_state[side_key] = st.session_state.selected_for_export.get(qid, False)
 
                     st.checkbox(
-                        qid, 
+                        qid + '  ' + data[qid]['question'][0:59]+'...', 
                         key=side_key,
                         on_change=sync_export,
                         args=(qid, side_key)
@@ -1860,6 +1927,7 @@ def main():
         render_constraints_editor(q_id, q_data, _)
         # PROPOSITIONS
         render_propositions_editor(q_id, q_data, _)
+        render_navigation_footer(q_id, quiz_ids_all, filtered_ids, _)
         
     else:
         st.info(_("Use the sidebar to navigate or create a new quiz."))
