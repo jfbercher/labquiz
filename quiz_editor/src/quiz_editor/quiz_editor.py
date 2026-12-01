@@ -1813,7 +1813,7 @@ def main():
                         st.session_state[side_key] = st.session_state.selected_for_export.get(qid, False)
 
                     st.checkbox(
-                        qid + '  ' + data[qid]['question'][0:59]+'...', 
+                        qid + '  ' + data[qid]['question'][0:60]+'...', 
                         key=side_key,
                         on_change=sync_export,
                         args=(qid, side_key)
