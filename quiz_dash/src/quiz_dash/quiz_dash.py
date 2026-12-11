@@ -884,177 +884,179 @@ def make_individual_report(selected_student, df_last, student_data, quiz, final_
     
     list_quizzes = sorted(df_last["quiz_title"].unique(), key=natural_key)
     for q in list_quizzes:
+        try:
+
+            current_quiz = quiz.quiz_bank[q]
+            question = current_quiz['question']
+            propositions = current_quiz['propositions']
+            propositions.sort(key=lambda d: d["label"]) # sort on keys - mandatory for corrections
+            constraints = current_quiz.get('constraints', {})
+            quiz_type = current_quiz.get('type', 'mcq')
+
+            correct_answers = {prop['label']: prop['expected'] for prop in current_quiz['propositions']}
+            correct_answers = {k:correct_answers[k] for k in sorted(correct_answers)}
+            try: 
+                user_answers = ast.literal_eval(student_data.loc[q, 'answers'])
+                #user_answers = {
+                #    **{k: user_answers[k] for k in sorted(user_answers) if k != "tips"},
+                #    **({"tips": user_answers["tips"]} if "tips" in user_answers else {})
+                #} # sort on keys, except tips at the end - actually, should not be necessary
+                user_answers = {k:user_answers[k] for k in sorted(user_answers)} # sort on keys (should be already sorted, but security)
+            except Exception as e:
+                user_answers = {}
+                #st.write("error", e)
+            
+            
+            score, total_possible, details = calculate_quiz_score(quiz_type, user_answers, propositions, 
+                        question=question, weights=final_weights, constraints=constraints, return_details=True)
+
+            question = details['question']
+            propositions = details['propositions']
+            marks = details['marks']
+            violations = details['violations'] 
+            nb_tips, tips_penalty = user_answers.get("tips", [0, 0.5])
 
 
-        current_quiz = quiz.quiz_bank[q]
-        question = current_quiz['question']
-        propositions = current_quiz['propositions']
-        propositions.sort(key=lambda d: d["label"]) # sort on keys - mandatory for corrections
-        constraints = current_quiz.get('constraints', {})
-        quiz_type = current_quiz.get('type', 'mcq')
-
-        correct_answers = {prop['label']: prop['expected'] for prop in current_quiz['propositions']}
-        correct_answers = {k:correct_answers[k] for k in sorted(correct_answers)}
-        try: 
-            user_answers = ast.literal_eval(student_data.loc[q, 'answers'])
-            #user_answers = {
-            #    **{k: user_answers[k] for k in sorted(user_answers) if k != "tips"},
-            #    **({"tips": user_answers["tips"]} if "tips" in user_answers else {})
-            #} # sort on keys, except tips at the end - actually, should not be necessary
-            user_answers = {k:user_answers[k] for k in sorted(user_answers)} # sort on keys (should be already sorted, but security)
-        except Exception as e:
-            user_answers = {}
-            #st.write("error", e)
-        
-        
-        score, total_possible, details = calculate_quiz_score(quiz_type, user_answers, propositions, 
-                    question=question, weights=final_weights, constraints=constraints, return_details=True)
-
-        question = details['question']
-        propositions = details['propositions']
-        marks = details['marks']
-        violations = details['violations'] 
-        nb_tips, tips_penalty = user_answers.get("tips", [0, 0.5])
-
-
-        if html_output:
-            html += """
-                <p></p> <h3 style="display: inline;">{q} - </h3>
-                <span> <em>{question}</em> </span> 
-                """.format(q=q, question=markdown_to_safe_html(question))
-        else:
-            st.markdown(f"## {q}")
-            st.write("**{q}** -- {question}".format(q=q, question=question))
-
-
-        if len(user_answers) == 0:
             if html_output:
-                html += "<p class='indent'>{no_answer}</p>".format(no_answer=_("No answer"))
+                html += """
+                    <p></p> <h3 style="display: inline;">{q} - </h3>
+                    <span> <em>{question}</em> </span> 
+                    """.format(q=q, question=markdown_to_safe_html(question))
             else:
-                st.write(_("No answer"))
-            continue
+                st.markdown(f"## {q}")
+                st.write("**{q}** -- {question}".format(q=q, question=question))
+
+            if len(user_answers) == 0:
+                if html_output:
+                    msg = "<p class='indent'>{no_answer}</p>".format(no_answer=_("No answer"))
+                    html += msg
+                else:
+                    st.write(_("No answer"))
+                continue
+
+            
+            answererd_at = _("Answered at: ") + pd.to_datetime(student_data.loc[q, 'timestamp']).strftime('%Y-%m-%d %H:%M:%S')
+            if html_output:
+                html += "<p class='indent'>{answererd_at}</p>".format(answererd_at=answererd_at)
+            else:
+                st.write(str(answererd_at))
         
-        answererd_at = _("Answered at: ") + pd.to_datetime(student_data.loc[q, 'timestamp']).strftime('%Y-%m-%d %H:%M:%S')
-        if html_output:
-            html += "<p class='indent'>{answererd_at}</p>".format(answererd_at=answererd_at)
-        else:
-            st.write(str(answererd_at))
-    
-        quiz_type = current_quiz.get('type', 'mcq')
-        if 'mcq' in quiz_type:
-            if fullCorrection:
-                for prop in propositions:
-                    #checkbox = "☑" if user_answers.get(prop['label'], '') else "☐" 
-                    checkbox = "✅" if user_answers.get(prop['label'], '') else "⬜"
-                    Res = _("Correct") if user_answers.get(prop['label'], '') == prop['expected'] else _("Incorrect")
-                    mark = float(marks.get(prop['label'], 0))    
+            quiz_type = current_quiz.get('type', 'mcq')
+            if 'mcq' in quiz_type:
+                if fullCorrection:
+                    for prop in propositions:
+                        #checkbox = "☑" if user_answers.get(prop['label'], '') else "☐" 
+                        checkbox = "✅" if user_answers.get(prop['label'], '') else "⬜"
+                        Res = _("Correct") if user_answers.get(prop['label'], '') == prop['expected'] else _("Incorrect")
+                        mark = float(marks.get(prop['label'], 0))    
+                        if html_output:
+                            html += """
+                            <div class="prop-row">
+                                <div class="col-checkbox">{checkbox}</div>
+                                <div class="col-text">{propal}</div>
+                                <div class="col-status">{Res}</div>
+                                <div class="col-mark">{mark}</div>
+                            </div>
+                                """.format(checkbox=checkbox, propal=markdown_to_safe_html(prop['proposition']), Res=Res, mark=mark)
+                        else:
+                            st.write("{checkbox}  - {propal} - {Res} - ".format(checkbox=checkbox, propal=prop['proposition'], Res=Res) + _("Mark: ") + "{mark:.2f}".format(mark=mark)) 
+                else:
+                    correct = sum([user_answers.get(prop['label'], '') == prop['expected'] for prop in propositions])
+                    incorrect = sum([user_answers.get(prop['label'], '') != prop['expected'] for prop in propositions])
                     if html_output:
                         html += """
                         <div class="prop-row">
-                            <div class="col-checkbox">{checkbox}</div>
-                            <div class="col-text">{propal}</div>
-                            <div class="col-status">{Res}</div>
-                            <div class="col-mark">{mark}</div>
+                            {correct_str} {correct} - {incorrect_str} {incorrect}</div>
                         </div>
-                            """.format(checkbox=checkbox, propal=markdown_to_safe_html(prop['proposition']), Res=Res, mark=mark)
+                            """.format(correct=correct, correct_str=_("Correct"), incorrect=incorrect, incorrect_str=_("Incorrect"))
                     else:
-                        st.write("{checkbox}  - {propal} - {Res} - ".format(checkbox=checkbox, propal=prop['proposition'], Res=Res) + _("Mark: ") + "{mark:.2f}".format(mark=mark)) 
-  
+                        st.write("{correct} {correct_str} - {incorrect} {incorrect_str}".format(correct=correct, correct_str=_("Correct"), incorrect=incorrect, incorrect_str=_("Incorrect")))
             else:
-                correct = sum([user_answers.get(prop['label'], '') == prop['expected'] for prop in propositions])
-                incorrect = sum([user_answers.get(prop['label'], '') != prop['expected'] for prop in propositions])
-                if html_output:
-                    html += """
-                    <div class="prop-row">
-                        {correct_str} {correct} - {incorrect_str} {incorrect}</div>
-                    </div>
-                        """.format(correct=correct, correct_str=_("Correct"), incorrect=incorrect, incorrect_str=_("Incorrect"))
-                else:
-                    st.write("{correct} {correct_str} - {incorrect} {incorrect_str}".format(correct=correct, correct_str=_("Correct"), incorrect=incorrect, incorrect_str=_("Incorrect")))
-        else:
-            if fullCorrection:
-                for prop in propositions:
-                    pexpected = float(prop.get("expected", 0))
-                    answer = user_answers.get(prop['label'], '')
-                    mark = float(marks.get(prop['label'], 0))
-                    #diff = abs(answer - pexpected)
-                    #tol = max(prop.get("tolerance_abs", 0), 
-                    #        prop.get("tolerance", 0.01) * abs(pexpected)) 
-                    #Res = "Correct" if diff <= tol else "Incorrect"
-                    Res = _("Incorrect") if mark == 0 else _("Correct")
+                if fullCorrection:
+                    for prop in propositions:
+                        pexpected = float(prop.get("expected", 0))
+                        answer = user_answers.get(prop['label'], '')
+                        mark = float(marks.get(prop['label'], 0))
+                        #diff = abs(answer - pexpected)
+                        #tol = max(prop.get("tolerance_abs", 0), 
+                        #        prop.get("tolerance", 0.01) * abs(pexpected)) 
+                        #Res = "Correct" if diff <= tol else "Incorrect"
+                        Res = _("Incorrect") if mark == 0 else _("Correct")
 
+                        if html_output:
+                            html += """
+                            <div class="prop-row indent">
+                                <div class="col-checkbox">{checkbox}</div>
+                                <div class="col-text">{propal}</div>
+                                <div class="col-status">{Res}</div>
+                                <div class="col-mark">{mark}</div>
+                            </div>
+                                """.format(checkbox=answer, propal=markdown_to_safe_html(prop['proposition']), Res=Res, mark=mark)
+                        else:
+                            st.write("Given answer: {answer}  - {propal} - {Res} - ".format(checkbox=checkbox, propal=prop['proposition'], Res=Res) + _("Mark: ") + "{mark:.2f}".format(mark=mark)) 
+                else:
+                    correct = sum([user_answers.get(prop['label'], '') == prop['expected'] for prop in propositions])
+                    incorrect = sum([user_answers.get(prop['label'], '') != prop['expected'] for prop in propositions])
                     if html_output:
                         html += """
                         <div class="prop-row indent">
-                            <div class="col-checkbox">{checkbox}</div>
-                            <div class="col-text">{propal}</div>
-                            <div class="col-status">{Res}</div>
-                            <div class="col-mark">{mark}</div>
+                            {correct_str} {correct} - {incorrect_str} {incorrect}</div>
+                            <div class="col-mark"></div>
                         </div>
-                            """.format(checkbox=answer, propal=markdown_to_safe_html(prop['proposition']), Res=Res, mark=mark)
+                            """.format(correct=correct, correct_str=_("Correct"), incorrect=incorrect, incorrect_str=_("Incorrect"))
                     else:
-                        st.write("Given answer: {answer}  - {propal} - {Res} - ".format(checkbox=checkbox, propal=prop['proposition'], Res=Res) + _("Mark: ") + "{mark:.2f}".format(mark=mark)) 
-            else:
-                correct = sum([user_answers.get(prop['label'], '') == prop['expected'] for prop in propositions])
-                incorrect = sum([user_answers.get(prop['label'], '') != prop['expected'] for prop in propositions])
+                        st.write("{correct_str} {correct} - {incorrect_str} {incorrect}".format(correct=correct, correct_str=_("Correct"), incorrect=incorrect, incorrect_str=_("Incorrect")))
+
+            if len(violations) > 0:
+                logical_violations = _("Logical Contraints Violations: ")
                 if html_output:
-                    html += """
-                    <div class="prop-row indent">
-                        {correct_str} {correct} - {incorrect_str} {incorrect}</div>
-                        <div class="col-mark"></div>
-                    </div>
-                        """.format(correct=correct, correct_str=_("Correct"), incorrect=incorrect, incorrect_str=_("Incorrect"))
+                    html += "<h3>" + logical_violations + "</h3>"
+                    html += "<div class='indent'>"
                 else:
-                    st.write("{correct_str} {correct} - {incorrect_str} {incorrect}".format(correct=correct, correct_str=_("Correct"), incorrect=incorrect, incorrect_str=_("Incorrect")))
-        
-        if len(violations) > 0:
-            logical_violations = _("Logical Contraints Violations: ")
+                    st.write(logical_violations)
+
+                for key in violations:
+                    if fullCorrection:
+                        current_violation = _("{key}: Violation between {indexes} - Malus:{malus}").format(key=key, 
+                                                        indexes=violations[key]['indexes'], malus=violations[key]['malus'] )
+                        if html_output:
+                            html += current_violation
+                        else:
+                            st.write(current_violation)
+                    else:
+                        current_violation = _("Violation {key}: Malus:{malus}").format(key=key, 
+                                                        malus=violations[key]['malus'] )
+                        if html_output:
+                            html += current_violation
+                        else:
+                            st.write(current_violation)
+
+                if html_output:
+                    html += "</div>"
+            # Tips
+            if nb_tips > 1:
+                if html_output:
+                    html += "<br>" + _("{nb_tips} tips were used, resulting in a penalty of {penal}.".format(nb_tips=nb_tips, penal=nb_tips*abs(tips_penalty) )) + '</br>'
+            elif nb_tips == 1:
+                if html_output:
+                    html += "<br>" + _("{nb_tips} tip have been used, resulting in a penalty of {penal}.".format(nb_tips=nb_tips, penal=nb_tips*abs(tips_penalty) )) + '</br>'
+
+            # Final score
+            score_obtained = "Score obtained:  {score} / {total_possible} = {normalized_score:.2f} (class average: {class_avg:.2f} with std: {class_std:.2f})".format(
+                        score=score, total_possible=total_possible, normalized_score=score/total_possible,
+                        class_std=student_data.loc[q, 'std'], class_avg=student_data.loc[q, 'mean'] )
             if html_output:
-                html += "<h3>" + logical_violations + "</h3>"
-                html += "<div class='indent'>"
+                html += "<br>" + score_obtained 
+                html += """
+                        </body>
+                        </html>"""
             else:
-                st.write(logical_violations)
-
-            for key in violations:
-                if fullCorrection:
-                    current_violation = _("{key}: Violation between {indexes} - Malus:{malus}").format(key=key, 
-                                                    indexes=violations[key]['indexes'], malus=violations[key]['malus'] )
-                    if html_output:
-                        html += current_violation
-                    else:
-                        st.write(current_violation)
-                else:
-                    current_violation = _("Violation {key}: Malus:{malus}").format(key=key, 
-                                                    malus=violations[key]['malus'] )
-                    if html_output:
-                        html += current_violation
-                    else:
-                        st.write(current_violation)
-
-            if html_output:
-                html += "</div>"
-
-        # Tips
-        if nb_tips > 1:
-             if html_output:
-                html += "<br>" + _("{nb_tips} tips were used, resulting in a penalty of {penal}.".format(nb_tips=nb_tips, penal=nb_tips*abs(tips_penalty) )) + '</br>'
-        elif nb_tips == 1:
-            if html_output:
-                html += "<br>" + _("{nb_tips} tip have been used, resulting in a penalty of {penal}.".format(nb_tips=nb_tips, penal=nb_tips*abs(tips_penalty) )) + '</br>'
-            
-        
-        # Final score
-        score_obtained = "Score obtained:  {score} / {total_possible} = {normalized_score:.2f} (class average: {class_avg:.2f} with std: {class_std:.2f})".format(
-                    score=score, total_possible=total_possible, normalized_score=score/total_possible,
-                    class_std=student_data.loc[q, 'std'], class_avg=student_data.loc[q, 'mean'] )
-        if html_output:
-            html += "<br>" + score_obtained 
-            html += """
-                    </body>
-                    </html>"""
-        else:
-            st.write(score_obtained) 
-
+                st.write(score_obtained)
+        except Exception:
+            import traceback
+            print("Error for quiz:", q)
+            traceback.print_exc()
+            raise
 
     return html
 
