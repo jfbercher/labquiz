@@ -900,7 +900,7 @@ def make_individual_report(selected_student, df_last, student_data, quiz, final_
             #user_answers = {
             #    **{k: user_answers[k] for k in sorted(user_answers) if k != "tips"},
             #    **({"tips": user_answers["tips"]} if "tips" in user_answers else {})
-            #} # sort on keys, except tips at the end
+            #} # sort on keys, except tips at the end - actually, should not be necessary
             user_answers = {k:user_answers[k] for k in sorted(user_answers)} # sort on keys (should be already sorted, but security)
         except Exception as e:
             user_answers = {}

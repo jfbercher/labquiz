@@ -1284,7 +1284,7 @@ def calculate_quiz_score(quiz_type, user_answers, propositions, question=None, w
             if quiz_type == "mcq-template":
                 if 'weights' in p.keys(): #Ensure that weights is used even if residuals correctAnswerPoints and incorrectAnswerPoints are present
                     p.pop('correctAnswerPoints', 0) # For mcq-template we use the grading matrix
-                    p.pop('incorrectAnswerPoints', 0) # These should not exist, but in case of..
+                    p.pop('incorrectAnswerPoints', 0) # These should not exist, but in case of...
         quiz_type = quiz_type.split('-')[0]
         user_answers.pop("context", None)
 
