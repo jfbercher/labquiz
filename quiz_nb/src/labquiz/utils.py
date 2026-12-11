@@ -1289,7 +1289,9 @@ def calculate_quiz_score(quiz_type, user_answers, propositions, question=None, w
         user_answers.pop("context", None)
 
         
-    for answer, prop in zip(user_answers.values(), propositions):
+    #for answer, prop in zip(user_answers.values(), propositions):
+    for prop in propositions:
+        answer = user_answers.get(prop['label'], '')
         expected = prop.get("expected", None)
         if 'weights' in prop.keys(): 
             pweights = prop['weights'] 
