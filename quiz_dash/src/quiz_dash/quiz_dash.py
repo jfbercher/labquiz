@@ -914,7 +914,7 @@ def make_individual_report(selected_student, df_last, student_data, quiz, final_
         propositions = details['propositions']
         marks = details['marks']
         violations = details['violations'] 
-        nb_tips, tips_penalty = user_answers.get("tips", (0, 0.5))
+        nb_tips, tips_penalty = user_answers.get("tips", [0, 0.5])
 
 
         if html_output:
