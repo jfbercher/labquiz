@@ -884,6 +884,8 @@ def make_individual_report(selected_student, df_last, student_data, quiz, final_
     
     list_quizzes = sorted(df_last["quiz_title"].unique(), key=natural_key)
     for q in list_quizzes:
+
+
         current_quiz = quiz.quiz_bank[q]
         question = current_quiz['question']
         propositions = current_quiz['propositions']
@@ -895,11 +897,15 @@ def make_individual_report(selected_student, df_last, student_data, quiz, final_
         correct_answers = {k:correct_answers[k] for k in sorted(correct_answers)}
         try: 
             user_answers = ast.literal_eval(student_data.loc[q, 'answers'])
-            user_answers = {k:user_answers[k] for k in sorted(user_answers)} # sort on keys (shoul be already sorted, but security)
+            #user_answers = {
+            #    **{k: user_answers[k] for k in sorted(user_answers) if k != "tips"},
+            #    **({"tips": user_answers["tips"]} if "tips" in user_answers else {})
+            #} # sort on keys, except tips at the end
+            user_answers = {k:user_answers[k] for k in sorted(user_answers)} # sort on keys (should be already sorted, but security)
         except Exception as e:
             user_answers = {}
             #st.write("error", e)
-
+        
         
         score, total_possible, details = calculate_quiz_score(quiz_type, user_answers, propositions, 
                     question=question, weights=final_weights, constraints=constraints, return_details=True)
@@ -908,6 +914,8 @@ def make_individual_report(selected_student, df_last, student_data, quiz, final_
         propositions = details['propositions']
         marks = details['marks']
         violations = details['violations'] 
+        nb_tips, tips_penalty = user_answers.get("tips", (0, 0.5))
+
 
         if html_output:
             html += """
@@ -951,6 +959,7 @@ def make_individual_report(selected_student, df_last, student_data, quiz, final_
                             """.format(checkbox=checkbox, propal=markdown_to_safe_html(prop['proposition']), Res=Res, mark=mark)
                     else:
                         st.write("{checkbox}  - {propal} - {Res} - ".format(checkbox=checkbox, propal=prop['proposition'], Res=Res) + _("Mark: ") + "{mark:.2f}".format(mark=mark)) 
+  
             else:
                 correct = sum([user_answers.get(prop['label'], '') == prop['expected'] for prop in propositions])
                 incorrect = sum([user_answers.get(prop['label'], '') != prop['expected'] for prop in propositions])
@@ -1025,6 +1034,15 @@ def make_individual_report(selected_student, df_last, student_data, quiz, final_
             if html_output:
                 html += "</div>"
 
+        # Tips
+        if nb_tips > 1:
+             if html_output:
+                html += "<br>" + _("{nb_tips} tips were used, resulting in a penalty of {penal}.".format(nb_tips=nb_tips, penal=nb_tips*abs(tips_penalty) )) + '</br>'
+        elif nb_tips == 1:
+            if html_output:
+                html += "<br>" + _("{nb_tips} tip have been used, resulting in a penalty of {penal}.".format(nb_tips=nb_tips, penal=nb_tips*abs(tips_penalty) )) + '</br>'
+            
+        
         # Final score
         score_obtained = "Score obtained:  {score} / {total_possible} = {normalized_score:.2f} (class average: {class_avg:.2f} with std: {class_std:.2f})".format(
                     score=score, total_possible=total_possible, normalized_score=score/total_possible,
