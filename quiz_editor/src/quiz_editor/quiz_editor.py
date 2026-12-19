@@ -7,6 +7,7 @@ import base64
 import types
 import copy 
 import markdown
+import uuid
 
 
 # Simulateur de f-strings
@@ -872,8 +873,8 @@ def render_propositions_editor(q_id, q_data, lang_func):
             if x.get('expected', False) else default_grading_dict[False,False]))  for x in q_data['propositions']])
 
     def reset_answerPoints(q_id, q_data, p, i):
-
-        key=f"exp_{q_id}_{i}"
+        pid = p['_id']
+        key=f"exp_{q_id}_{pid}"
         cbx_state = st.session_state.get(key, False)
         p['expected'] = cbx_state
 
@@ -884,7 +885,7 @@ def render_propositions_editor(q_id, q_data, lang_func):
             p['correctAnswerPoints'] = default_grading_dict[False,False]
             p['incorrectAnswerPoints'] = default_grading_dict[True,False]
 
-        for key in [f"inc_{q_id}_{i}", f"cor_{q_id}_{i}"]:
+        for key in [f"inc_{q_id}_{pid}", f"cor_{q_id}_{pid}"]:
             if key in st.session_state:
                 del st.session_state[key]
 
@@ -894,35 +895,38 @@ def render_propositions_editor(q_id, q_data, lang_func):
         
         
     def affect_incorrectAnswerPoints(q_id, q_data, p, i):
-        p['incorrectAnswerPoints'] = float(st.session_state[f"inc_{q_id}_{i}"])
+        pid = p['_id']
+        p['incorrectAnswerPoints'] = float(st.session_state[f"inc_{q_id}_{pid}"])
         st.session_state.sum_correctAnswersPoints = sum([float( x.get('correctAnswerPoints', default_grading_dict[True,True] 
                     if x.get('expected', False) else default_grading_dict[False,False]))  for x in q_data['propositions']])
-        st.toast(f"Malus : {st.session_state[f'inc_{q_id}_{i}']}", icon='👎')
+        st.toast(f"Malus : {st.session_state[f'inc_{q_id}_{pid}']}", icon='👎')
 
     def affect_correctAnswerPoints(q_id, q_data, p, i):
-        p['correctAnswerPoints'] = float(st.session_state[f"cor_{q_id}_{i}"])
+        pid = p['_id']
+        p['correctAnswerPoints'] = float(st.session_state[f"cor_{q_id}_{pid}"])
         st.session_state.sum_correctAnswersPoints = sum([float( x.get('correctAnswerPoints', default_grading_dict[True,True] 
             if x.get('expected', False) else default_grading_dict[False,False]))  for x in q_data['propositions']])
-        st.toast(f"correctAnswerPoints : {st.session_state[f'cor_{q_id}_{i}']}", icon='👍')     
+        st.toast(f"correctAnswerPoints : {st.session_state[f'cor_{q_id}_{pid}']}", icon='👍')     
 
     def write_with_tooltip(text, tooltip):
         st.markdown(f'<span title="{tooltip}">{text}</span>', unsafe_allow_html=True)
 
 
     for i, p in enumerate(q_data['propositions']):
+        pid = p['_id']
         with st.expander(f"Proposition {i+1} : {p.get('label', '...')}", expanded=True):
             # Ligne 1 : Label et Correct/Expected
             cb1, cb2, cb3 = st.columns([2, 2, 1])
                 
             with cb1:
-                p['label'] = st.text_input(f"{_('Label')} (p{i+1})", p.get('label', ''), key=f"lab_{q_id}_{i}", help=_("Short identifier for the proposition."))
+                p['label'] = st.text_input(f"{_('Label')} (p{i+1})", p.get('label', ''), key=f"lab_{q_id}_{pid}", help=_("Short identifier for the proposition."))
                 render_preview('label', p['label'])
 
-            p['proposition'] = st.text_area(_("Proposal Content"), p.get('proposition', ''), key=f"prop_{q_id}_{i}", height=70)
+            p['proposition'] = st.text_area(_("Proposal Content"), p.get('proposition', ''), key=f"prop_{q_id}_{pid}", height=70)
             render_preview('proposition', p['proposition'], context)
-            p['tip'] = st.text_input(_("Hint"), p.get('tip', ''), key=f"hin_{q_id}_{i}", help=_("Optional hint displayed if the user fails"))
+            p['tip'] = st.text_input(_("Hint"), p.get('tip', ''), key=f"hin_{q_id}_{pid}", help=_("Optional hint displayed if the user fails"))
             render_preview('tip', p['tip'], context)
-            p['answer'] = st.text_area(_("Answer/Feedback"), p.get('answer', ''), key=f"ans_{q_id}_{i}", height=70, help=_("Feedback shown after validation"))
+            p['answer'] = st.text_area(_("Answer/Feedback"), p.get('answer', ''), key=f"ans_{q_id}_{pid}", height=70, help=_("Feedback shown after validation"))
             render_preview('answer', p['answer'], context)
 
         
@@ -936,20 +940,20 @@ def render_propositions_editor(q_id, q_data, lang_func):
                     if q_data.get('type') == 'mcq':
                         # Standard mode: Boolean Checkbox
                         p['expected'] = st.checkbox(_("Correct?"), p.get('expected', False), 
-                                                     on_change=reset_answerPoints, args=(q_id, q_data, p, i, ), key=f"exp_{q_id}_{i}")
+                                                     on_change=reset_answerPoints, args=(q_id, q_data, p, i, ), key=f"exp_{q_id}_{pid}")
                     else:
                         # Standard mode: Numeric Input
                         pexpect = p.get('expected', 0.0)
                         pexpect = 0.0 if pexpect=="*" else pexpect # Moodle import
                         pexpect = float(pexpect) if isinstance(pexpect, str) else pexpect
-                        p['expected'] = st.number_input(_("Expected value"), value=pexpect, format="%.17g", key=f"exp_{q_id}_{i}")
+                        p['expected'] = st.number_input(_("Expected value"), value=pexpect, format="%.17g", key=f"exp_{q_id}_{pid}")
                 else:
                     # Template mode: Text Input with f-string validation
                     exp_val = p.get('expected', "x+y" if q_data.get('type') == 'numeric-template' else "x + y > 0")
                     expected = st.text_input(
                         _("Expected value"), 
                         value=str(exp_val), 
-                        key=f"exp_{q_id}_{i}",
+                        key=f"exp_{q_id}_{pid}",
                         on_change=trigger_rerun  
                     )
                     
@@ -966,9 +970,9 @@ def render_propositions_editor(q_id, q_data, lang_func):
 
 
             # correctAnswerPoints/incorrectAnswerPoints
-            key_correct=f"cor_{q_id}_{i}"
-            key_incorrect=f"inc_{q_id}_{i}"
-            is_correct = st.session_state[f"exp_{q_id}_{i}"]
+            key_correct=f"cor_{q_id}_{pid}"
+            key_incorrect=f"inc_{q_id}_{pid}"
+            is_correct = st.session_state[f"exp_{q_id}_{pid}"]
             if is_mcq:
                 if not is_template: # Boolean case
                     if is_correct:
@@ -1037,7 +1041,7 @@ def render_propositions_editor(q_id, q_data, lang_func):
                             step=0.1,
                         ),
                     },
-                    key=f"weights_editor_{q_id}_{i}",
+                    key=f"weights_editor_{q_id}_{pid}",
                     width="stretch",
                 )
 
@@ -1058,7 +1062,7 @@ def render_propositions_editor(q_id, q_data, lang_func):
             else: # Other cases
                 cb1, cb1bis, cb2, cb2bis, cb3 = st.columns([2, 0.5, 2, 0.5, 1], vertical_alignment="bottom")
                 with cb1:
-                    st.number_input(msg_correctAnswer, key=f"cor_{q_id}_{i}", min_value=-10.0, max_value=10.0, step=0.5,
+                    st.number_input(msg_correctAnswer, key=f"cor_{q_id}_{pid}", min_value=-10.0, max_value=10.0, step=0.5,
                                         on_change=affect_correctAnswerPoints, args=(q_id, q_data, p, i), help=_("Specific points if this is selected"))
                 
                 with cb1bis:
@@ -1069,7 +1073,7 @@ def render_propositions_editor(q_id, q_data, lang_func):
                         write_with_tooltip("0 %", _("Percentage of this correct answer with respect to the sum of all correct answers"))
 
                 with cb2:    
-                    st.number_input(msg_incorrectAnswer, key=f"inc_{q_id}_{i}",  min_value=-10.0, max_value=10.0, step=0.5,
+                    st.number_input(msg_incorrectAnswer, key=f"inc_{q_id}_{pid}",  min_value=-10.0, max_value=10.0, step=0.5,
                                 on_change=affect_incorrectAnswerPoints, args=(q_id, q_data, p, i), help=_("Points deducted if this is selected"))
 
                 with cb2bis:
@@ -1083,19 +1087,21 @@ def render_propositions_editor(q_id, q_data, lang_func):
             with cb3:
                 st.markdown("<div style='padding-top: 28px;'></div>", unsafe_allow_html=True)
                 
-                if st.button(_("🗑️ Delete"), key=f"del_{q_id}_{i}", use_container_width=True):
+                if st.button(_("🗑️ Delete"), key=f"del_{q_id}_{pid}", use_container_width=True):
                     q_data['propositions'].pop(i)
                     st.rerun()
 
-                if st.button(_("👯 Duplicate"), key=f"dup_prop_{q_id}_{i}", use_container_width=True):
+                if st.button(_("👯 Duplicate"), key=f"dup_prop_{q_id}_{pid}", use_container_width=True):
                     new_prop = copy.deepcopy(p)
+                    new_prop['_id'] = uuid.uuid4().hex # new _id
                     new_prop['label'] = f"{p.get('label', '')} " + _("copy")
                     q_data['propositions'].insert(i + 1, new_prop)
                     st.rerun()
+
             
             if q_data['type'] in ['numeric', 'numeric-template']:
-                    cb1.text_input(_("Tolerance %"), str(p.get('tolerance', '')), key=f"tp_{q_id}_{i}", help=_("Tolerance in % (default = 0)."))
-                    cb2.text_input(_("Tolerance Abs"), str(p.get('tolerance_abs', '')), key=f"ta_{q_id}_{i}", help=_("Tolerance in absolute value (default = 0.01)."))
+                    cb1.text_input(_("Tolerance %"), str(p.get('tolerance', '')), key=f"tp_{q_id}_{pid}", help=_("Tolerance in % (default = 0)."))
+                    cb2.text_input(_("Tolerance Abs"), str(p.get('tolerance_abs', '')), key=f"ta_{q_id}_{pid}", help=_("Tolerance in absolute value (default = 0.01)."))
                 
 
 
@@ -1905,6 +1911,8 @@ def main():
     if st.session_state.current_quiz:
         q_id = st.session_state.current_quiz
         q_data = data[q_id]
+        for p in q_data['propositions']:
+            p.setdefault('_id', uuid.uuid4().hex)
         
         st.divider()
 
