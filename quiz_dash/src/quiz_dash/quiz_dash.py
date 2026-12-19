@@ -382,19 +382,34 @@ def extract_sessions(df,
         errors="coerce"
     ).dt.tz_convert(st.context.timezone).dt.tz_localize(None)
 
+
    
 
     # --- STEP 2: Assign Session IDs ---
     # Apply session assignment to each student's events (not per quiz)
+    # df_sorted = (
+    #     df_sorted
+    #     .groupby(["student"], group_keys=False)  # Group by student
+    #     .apply(
+    #         assign_sessions,
+    #         min_time_between_sessions=min_time_between_sessions,
+    #         max_session_duration=max_session_duration,
+    #         time_unit='seconds'
+    #     )
+    # )
+
     df_sorted = (
         df_sorted
-        .groupby(["student"], group_keys=False)  # Group by student and quizzes
+        .groupby("student")
         .apply(
             assign_sessions,
             min_time_between_sessions=min_time_between_sessions,
             max_session_duration=max_session_duration,
-            time_unit='seconds'
+            time_unit="seconds",
+            include_groups=False
         )
+        .reset_index(level=0)
+        .reset_index(drop=True)
     )
 
 
@@ -2265,7 +2280,12 @@ The Dashboard **Live Monitoring & Correction** features several tabs:
 
 
         except Exception as e:
+            import traceback
+            print(f"ERROR {e}", flush=True)
+            traceback.print_exc()
             st.error(_('Error during reading or processing: ') + f"{e}")
+            raise
+            
     else:
         st.warning(_("Please enter URL and SECRET in the sidebar, and load a quiz file."))
 
